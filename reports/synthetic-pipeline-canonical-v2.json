@@ -1,0 +1,159 @@
+{
+  "schema": "normalized-face-geometry-v1",
+  "fixtureVersion": "canonical-expression-v2",
+  "generatedAt": "2026-12-14T09:43:30.119Z",
+  "source": "synthetic",
+  "synthetic": true,
+  "classes": [
+    "Neutral",
+    "Smile",
+    "Mouth open"
+  ],
+  "library": "ml5 1.5.1",
+  "architecture": {
+    "inputs": 48,
+    "hiddenUnits": 32,
+    "epochs": 60,
+    "batchSize": 16,
+    "validationSplit": 0
+  },
+  "trainingMs": 1402.0999999940395,
+  "trainingFrames": 108,
+  "testFrames": 36,
+  "takes": [
+    {
+      "id": "fixture-0-0",
+      "label": "Neutral",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-0-1",
+      "label": "Neutral",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-0-2",
+      "label": "Neutral",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-0-3",
+      "label": "Neutral",
+      "role": "test",
+      "frames": 12
+    },
+    {
+      "id": "fixture-1-0",
+      "label": "Smile",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-1-1",
+      "label": "Smile",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-1-2",
+      "label": "Smile",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-1-3",
+      "label": "Smile",
+      "role": "test",
+      "frames": 12
+    },
+    {
+      "id": "fixture-2-0",
+      "label": "Mouth open",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-2-1",
+      "label": "Mouth open",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-2-2",
+      "label": "Mouth open",
+      "role": "train",
+      "frames": 12
+    },
+    {
+      "id": "fixture-2-3",
+      "label": "Mouth open",
+      "role": "test",
+      "frames": 12
+    }
+  ],
+  "metrics": {
+    "accuracy": 1,
+    "correct": 36,
+    "total": 36,
+    "matrix": [
+      [
+        12,
+        0,
+        0
+      ],
+      [
+        0,
+        12,
+        0
+      ],
+      [
+        0,
+        0,
+        12
+      ]
+    ],
+    "perClass": [
+      {
+        "label": "Neutral",
+        "support": 12,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      {
+        "label": "Smile",
+        "support": 12,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      },
+      {
+        "label": "Mouth open",
+        "support": 12,
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    ],
+    "macroF1": 1
+  },
+  "majorityBaseline": 0.3333333333333333,
+  "inferenceMs": {
+    "median": 6,
+    "p95": 12.099999994039536,
+    "n": 36
+  },
+  "lastTrainingLoss": 0.0017366951797157526,
+  "limitations": [
+    "Whole-take split; not independent-person validation.",
+    "Synthetic data results are not real-camera accuracy.",
+    "Model confidence is not calibrated accuracy.",
+    "Expression classification is not identity or emotion recognition."
+  ],
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+  }
+}

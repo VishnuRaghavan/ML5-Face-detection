@@ -1,20 +1,20 @@
 {
-  "name": "neural-ml5",
-  "version": "1.0.0",
-  "description": "",
+  "name": "face-signal-lab",
+  "version": "2.0.0",
+  "private": true,
+  "description": "A local-first facial expression learning lab with clip-held-out evaluation.",
   "main": "index.js",
-  "dependencies": {
-    "ejs": "^3.0.1",
-    "express": "^4.17.1",
-    "path": "^0.12.7"
-  },
-  "devDependencies": {
-    "nodemon": "^2.0.19"
-  },
   "scripts": {
-    "start": "yarn nodemon index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test tests/*.test.mjs"
   },
-  "author": "RGV",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "dependencies": {
+    "ml5": "1.5.1"
+  },
+  "author": "Vishnu Raghavan",
   "license": "ISC"
 }

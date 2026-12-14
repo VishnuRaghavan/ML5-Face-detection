@@ -1,0 +1,34 @@
+{
+  "status": "Implementation verified locally; hosting deployment status must be checked separately.",
+  "automated_tests": 13,
+  "synthetic_browser_check": {
+    "trainingFrames": 108,
+    "heldOutFrames": 36,
+    "library": "ml5 1.5.1",
+    "trainingPredictionEvaluationExport": "passed",
+    "cameraUnavailableRecovery": "passed",
+    "viewportWidths": [
+      320,
+      390
+    ]
+  },
+  "not_verified": [
+    "Physical webcam capture",
+    "Real FaceMesh inference",
+    "Training and held-out evaluation on camera data",
+    "Safari and macOS runtime"
+  ],
+  "metric_warning": "Synthetic scores validate the software path, not real-world face performance.",
+  "visualization": {
+    "displayPoints": 468,
+    "classifierAnchors": 24,
+    "normalizedInputs": 48,
+    "geometry": "Canonical 3D projection; replaces UV warping",
+    "fixtureVersion": "canonical-expression-v2",
+    "visualChecks": [
+      "Neutral, smile and mouth-open inspected separately",
+      "320px phone layout inspected; no page overflow",
+      "Switching expression clears prior prediction"
+    ]
+  }
+}
