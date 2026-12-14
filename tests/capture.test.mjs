@@ -10,3 +10,14 @@ test('slow or absent landmark frames do not disable the start button; invalid sa
  assert.match(captureReadiness({...ready,cameraStarting:true},false),/Loading/);
  assert.match(captureReadiness(ready,true),/Ready/);
 });
+
+test('expression badges use training examples only, cap at two, and reset to incomplete',async()=>{
+ const {exampleProgress}=await import('../web/capture.mjs');
+ assert.deepEqual(exampleProgress([],0),{count:0,complete:false,text:'0/2'});
+ const takes=[{role:'train',label:0},{role:'test',label:0},{role:'train',label:1}];
+ assert.equal(exampleProgress(takes,0).text,'1/2');takes.push({role:'train',label:0});assert.equal(exampleProgress(takes,0).text,'2/2 ✓');takes.push({role:'train',label:0});assert.equal(exampleProgress(takes,0).text,'2/2 ✓');
+});
+test('capture countdown has three preparation seconds, five recording seconds, and a fixed finish',async()=>{
+ const {captureTiming}=await import('../web/capture.mjs');
+ for(const [time,phase,seconds] of [[0,'prepare',3],[1000,'prepare',2],[2999,'prepare',1],[3000,'record',5],[4000,'record',4],[7999,'record',1],[8000,'done',0]])assert.deepEqual(captureTiming(time),{phase,seconds});
+});

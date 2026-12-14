@@ -119,3 +119,5 @@ Select Neutral, Smile, or Mouth open and choose **Collect examples** twice for e
 **Advanced evaluation** is optional and collapsed by default. Record separate test takes there to measure held-out performance; these never train the model. Confidence displayed during live use is not measured accuracy. Synthetic sample mode exercises the flow without a camera and is not real-face validation.
 
 The live preview displays only a mirrored facial landmark mesh and its outline. Camera pixels are never drawn to the preview canvas; the hidden video element is used only as detector input.
+
+Collection shows 0/2, 1/2, and 2/2 ✓ for each expression. Each attempt has a 3-second preparation countdown and a 5-second collection countdown; it saves only if 12 fresh, distinct landmark samples were captured. Failed or cancelled attempts do not advance progress.

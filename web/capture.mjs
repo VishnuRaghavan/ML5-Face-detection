@@ -12,3 +12,15 @@ export function captureReadiness(state,fresh) {
   if(!state.stream||!state.detector)return 'Start your camera to record your own expressions.';
   return fresh?'Ready. Hold the selected expression and record a take.':'Camera is on. Keep one face in view. You can start a take; collection waits for valid landmarks.';
 }
+
+export const PREPARE_MS=3000;
+export const RECORD_MS=5000;
+export function captureTiming(elapsed){
+  if(elapsed<PREPARE_MS)return {phase:'prepare',seconds:Math.ceil((PREPARE_MS-Math.max(0,elapsed))/1000)};
+  if(elapsed<PREPARE_MS+RECORD_MS)return {phase:'record',seconds:Math.ceil((PREPARE_MS+RECORD_MS-elapsed)/1000)};
+  return {phase:'done',seconds:0};
+}
+export function exampleProgress(takes,label){
+  const count=takes.filter(t=>t.role==='train'&&t.label===label).length;
+  return {count,complete:count>=2,text:`${Math.min(count,2)}/2${count>=2?' ✓':''}`};
+}
