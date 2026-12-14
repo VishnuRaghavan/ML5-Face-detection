@@ -7,14 +7,15 @@ import {trainNetwork,classify} from './model.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('face-canvas'),ctx=canvas.getContext('2d'),video=$('camera');
-const state={trainingError:null,mode:null,takes:[],selected:0,frame:null,model:null,report:null,busy:false,recording:null,stream:null,detector:null,cameraStarting:false,token:0,losses:[],trainMs:null};
+const state={trainingError:null,mode:null,takes:[],selected:0,frame:null,model:null,report:null,busy:false,recording:null,stream:null,detector:null,cameraStarting:false,token:0,losses:[],trainMs:null,live:false};
 let backendPromise=null;
 let ml5Promise=null,recordTimer=null,animation=null,lastDetect=0;
 const rng=makeRng(9137);
 const instructions=['Relax your face; keep your mouth gently closed.','Smile naturally, changing the intensity between takes.','Open your mouth; vary the opening between takes.'];
 function notify(message,error=false){$('notice').textContent=message;$('notice').dataset.error=String(error);}
 function clearResults(){state.report=null;$('report-inspector').hidden=true;$('report-json').textContent='';for(const id of ['accuracy','f1','baseline','latency'])$(id).textContent='—';$('result-origin').textContent='No evaluation yet';$('evaluation-status').textContent='Train a model and add separate test takes first.';$('evaluation-caveat').textContent='No result has been measured. Sample-mode scores will always be labeled synthetic.';drawMatrix();}
-function clearModel(){state.trainingError=null;state.model?.dispose?.();state.model=null;state.losses=[];$('model-status').textContent='Untrained';$('prediction-label').textContent='No model. No guesses.';$('prediction-note').textContent='Collect training takes, then train. The classifier learns only your three expression labels.';$('training-progress').value=0;$('loss-value').textContent='Not trained';$('loss-line').setAttribute('points','');setScores([]);clearResults();}
+let livePending=null;
+function clearModel(){state.live=false;state.trainingError=null;state.model?.dispose?.();state.model=null;state.losses=[];$('model-status').textContent='Untrained';$('prediction-label').textContent='No model. No guesses.';$('prediction-note').textContent='Collect training takes, then train. The classifier learns only your three expression labels.';$('training-progress').value=0;$('loss-value').textContent='Not trained';$('loss-line').setAttribute('points','');setScores([]);clearResults();}
 function canTrain(evaluation=false){try{splitTakes(state.takes,evaluation);return true;}catch{return false;}}
 function render(){
   const locked=state.busy||!!state.recording||state.cameraStarting;
@@ -27,9 +28,9 @@ function render(){
   $('record-train').disabled=!canStartCapture(state);$('record-test').disabled=!canStartCapture(state);
   const readiness=captureReadiness(state,fresh);if($('capture-readiness').textContent!==readiness)$('capture-readiness').textContent=readiness;
   $('selected-expression').textContent=CLASS_NAMES[state.selected];$('cancel-recording').disabled=!state.recording;
-  $('train').disabled=locked||!canTrain();$('evaluate').disabled=locked||!state.model||!canTrain(true);$('predict').disabled=locked||!state.model||(state.mode!=='synthetic'&&!isFresh(state.frame,performance.now()));$('export').disabled=locked||!state.report;$('reset').disabled=locked;
-  for(let i=0;i<3;i++){const card=$(`class-${i}`);card.setAttribute('aria-pressed',String(state.selected===i));card.disabled=locked;card.querySelector('.class-count').textContent=`${train.filter(t=>t.label===i).length} training takes · ${test.filter(t=>t.label===i).length} test takes`;}
-  if(!state.busy&&!state.model)$('training-status').textContent=state.trainingError|| (canTrain()?'Training set ready. Test takes stay separate.':'Collect two training takes for each expression to begin.');
+  $('train').disabled=locked||!canTrain();$('evaluate').disabled=locked||!state.model||!canTrain(true);$('predict').disabled=locked||!state.model;$('predict').textContent=state.live?'Pause live':'Try live';$('export').disabled=locked||!state.report;$('reset').disabled=locked;
+  for(let i=0;i<3;i++){const card=$(`class-${i}`);card.setAttribute('aria-pressed',String(state.selected===i));card.disabled=locked;card.querySelector('.class-count').textContent=`${train.filter(t=>t.label===i).length} example sets`;}
+  if(!state.busy&&!state.model)$('training-status').textContent=state.trainingError|| (canTrain()?'Training set ready. Test takes stay separate.':'Collect examples twice for each expression to enable training.');
   $('dataset-note').textContent=state.mode==='synthetic'?'Synthetic fixtures are in memory. These are not participant recordings.':'Camera samples stay in this tab. Reloading or resetting clears them.';
 }
 function makeClasses(){
@@ -43,12 +44,16 @@ function makeClasses(){
   });
 }
 function drawMatrix(matrix=null){$('confusion-body').replaceChildren();CLASS_NAMES.forEach((name,i)=>{const row=document.createElement('tr');const heading=document.createElement('th');heading.scope='row';heading.textContent=name;row.append(heading);for(let j=0;j<3;j++){const cell=document.createElement('td');cell.textContent=matrix?String(matrix[i][j]):'—';if(matrix&&i===j)cell.className='hit';row.append(cell);}$('confusion-body').append(row);});}
-function setScores(scores){for(let i=0;i<3;i++){const value=scores.find(x=>x.label===i)?.confidence;$(`score-${i}`).textContent=value===undefined?'—':`${Math.round(value*100)}%`;$(`bar-${i}`).style.width=value===undefined?'0%':`${value*100}%`;}}
+function setScores(scores){
+  const top=scores[0];
+  $('live-preview-label').textContent=top?`${top.confidence<.65?'Uncertain':CLASS_NAMES[top.label]} · ${Math.round(top.confidence*100)}% confidence`:!state.model?'Train your model first':!state.live?'Live paused':'Waiting for a face';
+for(let i=0;i<3;i++){const value=scores.find(x=>x.label===i)?.confidence;$(`score-${i}`).textContent=value===undefined?'—':`${Math.round(value*100)}%`;$(`bar-${i}`).style.width=value===undefined?'0%':`${value*100}%`;}}
 function background(){ctx.fillStyle='#142c2c';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#294442';for(let x=20;x<canvas.width;x+=28)for(let y=20;y<canvas.height;y+=28)ctx.fillRect(x,y,1,1);}
 function draw(points=null){
   background();
   ctx.save();
-  if(state.mode==='camera'&&video.readyState>=2){ctx.translate(canvas.width,0);ctx.scale(-1,1);ctx.globalAlpha=.72;ctx.drawImage(video,0,0,canvas.width,canvas.height);ctx.globalAlpha=1;}
+  // Mirror only the mesh; camera pixels are never drawn into the preview.
+  if(state.mode==='camera'){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
   if(points){
     // The sample diagram has its own presentation transform; camera coordinates
     // stay aligned with the actual video pixels.
@@ -90,7 +95,7 @@ function stopCamera(){
   if(state.mode==='camera'){$('signal-status').textContent='Camera stopped';$('preview-label').textContent='CAMERA OFF';$('frame-timing').textContent='No samples collected';draw();}
   render();
 }
-function loadSample(){stopCamera();state.mode='synthetic';state.takes=syntheticTakes();clearModel();sampleFrame();$('input-note').textContent='Generated landmark coordinates exercise the real training/evaluation pipeline. These are not photos, people, or measured face-recognition results.';$('capture-status').textContent='Sample fixture: three training takes and one held-out test take per expression.';notify('Sample lab loaded. Train the neural network, evaluate it, then select an expression and try a prediction.');render();}
+function loadSample(){stopCamera();state.mode='synthetic';state.takes=syntheticTakes();clearModel();sampleFrame();$('input-note').textContent='Generated landmark coordinates exercise the real training/evaluation pipeline. These are not photos, people, or measured face-recognition results.';$('capture-status').textContent='Sample examples loaded for all three expressions. Choose Train model next.';notify('Sample examples loaded. Train your model, then select expressions to see automatic predictions.');render();}
 async function initializeBackend(ml5){
   if(!backendPromise)backendPromise=(async()=>{
     try{if(!await ml5.tf.setBackend('webgl'))throw new Error('WebGL unavailable');}
@@ -130,8 +135,8 @@ async function startCamera(){
     if(token!==state.token){detector.model?.dispose?.();return;}
     if(state.mode!=='camera'){state.takes=[];clearModel();}state.mode='camera';state.detector=detector;state.cameraStarting=false;
     video.width=video.videoWidth||640;video.height=video.videoHeight||480;canvas.width=video.width;canvas.height=video.height;document.querySelector('.canvas-shell').style.aspectRatio=`${canvas.width}/${canvas.height}`;
-    $('input-note').textContent='Live camera. Only derived coordinates are collected when recording a take. No images are uploaded or saved.';$('preview-label').textContent='LIVE / LOCAL PROCESSING';
-    notify('Camera ready. Show exactly one face, choose an expression, and record separate takes.');render();lastDetect=0;
+    $('input-note').textContent='Mesh-only preview. Camera pixels stay hidden; collecting examples keeps only landmark coordinates in this tab.';$('preview-label').textContent='LIVE / LOCAL PROCESSING';
+    notify('Camera ready. Select an expression and choose Collect examples twice for each expression.');render();lastDetect=0;
     for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(state.stream===stream){stopCamera();notify('Camera disconnected. Reconnect it and retry.',true);}});
     detectLoop(token);
   }catch(error){
@@ -149,7 +154,7 @@ async function detectLoop(token){
       const points=faces.length===1?faces[0].keypoints:null,features=points?featuresFromLandmarks(points):null;
       state.frame=features?{features,at:performance.now()}:null;draw(features?points:null);
       $('signal-status').textContent=features?`${points.length} face points · ready`:faces.length>1?'Multiple faces · collection paused':'No usable face · collection paused';
-      $('frame-timing').textContent=features?`${Math.round(performance.now()-now)} ms landmarks`:'Move into the frame';canvas.setAttribute('aria-label',features?'Live camera with facial landmarks. One face is available.':'Live camera. No single valid face is available.');render();
+      $('frame-timing').textContent=features?`${Math.round(performance.now()-now)} ms landmarks`:'Move into the frame';canvas.setAttribute('aria-label',features?'Mirrored facial landmark mesh. Camera image is hidden. One face is available.':'Mesh-only preview. No single valid face is available.');render();
     }
     animation=requestAnimationFrame(()=>detectLoop(token));
   }catch(error){if(token===state.token){stopCamera();notify('Face detection stopped after an error. Restart the camera to retry.',true);}}
@@ -166,7 +171,7 @@ function recordTake(role){
       clearInterval(recordTimer);recordTimer=null;state.recording=null;
       state.takes.push({id:crypto.randomUUID(),label,role,source:'camera',samples:record.samples});
       if(role==='train')clearModel();else clearResults();
-      $('capture-status').textContent=`Saved one ${role} take for ${CLASS_NAMES[label]}. Step away and return before the next take.`;render();
+      $('capture-status').textContent=`Saved ${role==='train'?'examples':'a test take'} for ${CLASS_NAMES[label]}. Change your pose slightly before collecting again.`;render();
     }
   },180);
 }
@@ -178,29 +183,46 @@ function updateLoss(epoch,loss){
 async function train(){
   if(state.busy||state.recording)return;
   let split;try{split=splitTakes(state.takes);}catch(error){notify(error.message,true);return;}
-  state.busy=true;clearModel();render();$('model-status').textContent='Loading';$('training-status').textContent='Loading the local ml5 neural network library…';
+  state.busy=true;state.live=false;if(livePending)await livePending;clearModel();render();$('model-status').textContent='Loading';$('training-status').textContent='Loading the local ml5 neural network library…';
   try{
     const ml5=await loadML5(),started=performance.now();$('model-status').textContent='Training';
     state.model=await trainNetwork(ml5,split.train,updateLoss);state.trainMs=performance.now()-started;
     $('model-status').textContent='Trained';$('training-status').textContent=`Trained on ${split.train.length} frames in ${(state.trainMs/1000).toFixed(1)}s. Held-out frames were not used.`;$('training-progress').value=60;
-    $('prediction-label').textContent='Ready to try.';$('prediction-note').textContent='Choose an expression in sample mode, or show a fresh face, then predict.';notify('Training complete. Evaluate held-out takes before interpreting the model’s scores.');
+    $('prediction-label').textContent='Ready to try.';$('prediction-note').textContent='Live predictions are starting. Keep one face visible, or select an expression in sample mode.';state.live=true;notify('Training complete. Try live is running: change your expression and watch the prediction beside the camera.');
   }catch(error){clearModel();state.trainingError='Training failed. Your collected takes are intact; retry the run.';$('training-status').textContent=state.trainingError;notify(`Training failed: ${error.message}`,true);}
   finally{state.busy=false;if(state.mode==='synthetic')sampleFrame();render();}
 }
-async function predict(){
+function predict(){
   if(state.busy||!state.model)return;
-  if(state.mode==='synthetic')sampleFrame();
-  if(!isFresh(state.frame,performance.now())){notify('No fresh face is available. Return to the camera frame.',true);return;}
-  state.busy=true;render();
-  try{
-    const scores=await classify(state.model,state.frame.features),top=scores[0];setScores(scores);
-    $('prediction-label').textContent=top.confidence<.65?'Uncertain':CLASS_NAMES[top.label];$('prediction-note').textContent=`${state.mode==='synthetic'?'Synthetic sample. ':'Last manual prediction. '}Top score: ${CLASS_NAMES[top.label]} · ${(top.confidence*100).toFixed(1)}%. This is not an accuracy measurement.`;
-  }catch(error){notify(`Prediction failed: ${error.message}`,true);}finally{state.busy=false;render();}
+  state.live=!state.live;
+  if(!state.live){$('prediction-label').textContent='Live paused';$('prediction-note').textContent='Choose Try live to resume automatic predictions.';setScores([]);}
+  render();
 }
+async function updateLive(){
+  if(!state.live||state.busy||state.recording||!state.model||livePending)return;
+  if(state.mode==='synthetic')sampleFrame();
+  if(!isFresh(state.frame,performance.now())){
+    $('prediction-label').textContent='Waiting for your face';$('prediction-note').textContent='Keep one face visible. Predictions resume automatically when landmarks are ready.';setScores([]);return;
+  }
+  const model=state.model,token=state.token;
+  livePending=(async()=>{
+    try{
+      const scores=await classify(model,state.frame.features);
+      if(!state.live||state.busy||state.recording||state.model!==model||state.token!==token)return;
+      const top=scores[0];setScores(scores);
+      $('prediction-label').textContent=top.confidence<.65?'Uncertain':CLASS_NAMES[top.label];
+      $('prediction-note').textContent=`${state.mode==='synthetic'?'Synthetic sample · ':'Live · '}${(top.confidence*100).toFixed(1)}% model confidence. This is not measured accuracy.`;
+    }catch(error){if(state.model===model&&state.live){state.live=false;$('prediction-label').textContent='Live prediction paused';notify('Prediction failed. Choose Try live to retry.',true);render();}}
+  })();
+  try{await livePending;}finally{livePending=null;}
+}
+// One classification at a time; no queue builds up on slower devices.
+async function liveLoop(){await updateLive();setTimeout(liveLoop,300);}
+liveLoop();
 async function evaluate(){
   if(state.busy||!state.model)return;
   let split;try{split=splitTakes(state.takes,true);}catch(error){notify(error.message,true);return;}
-  state.busy=true;render();$('evaluation-status').textContent='Evaluating held-out frames…';
+  state.busy=true;if(livePending)await livePending;render();$('evaluation-status').textContent='Evaluating held-out frames…';
   try{
     const expected=[],predicted=[],times=[];
     // Warm-up is separate and not included in timing statistics.
@@ -220,7 +242,7 @@ async function evaluate(){
   }catch(error){clearResults();notify(`Evaluation failed: ${error.message}`,true);}finally{state.busy=false;if(state.mode==='synthetic')sampleFrame();render();}
 }
 function exportReport(){if(!state.report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(state.report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`face-signal-${state.mode}-report.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('Report downloaded. It contains metrics and take counts, not camera frames or raw face features.');}
-function reset(){if(state.busy)return;stopCamera();state.mode=null;state.takes=[];state.selected=0;clearModel();canvas.width=640;canvas.height=480;draw();$('signal-status').textContent='Waiting for input';$('preview-label').textContent='YOUR EXPERIMENT STARTS HERE';$('frame-timing').textContent='48 normalized inputs';$('capture-status').textContent='Each take collects 12 valid frames. Test takes never enter training.';$('input-note').textContent='Sample mode uses generated landmarks, not photos or people. Camera samples stay in this tab.';notify('Experiment cleared. No camera is running and no samples remain in this tab.');render();}
+function reset(){if(state.busy)return;stopCamera();state.mode=null;state.takes=[];state.selected=0;clearModel();canvas.width=640;canvas.height=480;draw();$('signal-status').textContent='Waiting for input';$('preview-label').textContent='YOUR EXPERIMENT STARTS HERE';$('frame-timing').textContent='48 normalized inputs';$('capture-status').textContent='Each click collects 12 landmark samples. Collect twice for each expression.';$('input-note').textContent='Sample mode uses generated landmarks, not photos or people. Camera samples stay in this tab.';notify('Experiment cleared. No camera is running and no samples remain in this tab.');render();}
 $('sample-mode').addEventListener('click',loadSample);$('camera-mode').addEventListener('click',startCamera);$('stop-camera').addEventListener('click',()=>{stopCamera();notify('Camera stopped. Your completed takes are still available.');});$('record-train').addEventListener('click',()=>recordTake('train'));$('record-test').addEventListener('click',()=>recordTake('test'));$('cancel-recording').addEventListener('click',()=>cancelRecording());$('train').addEventListener('click',train);$('predict').addEventListener('click',predict);$('evaluate').addEventListener('click',evaluate);$('export').addEventListener('click',exportReport);$('reset').addEventListener('click',reset);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state.stream||state.cameraStarting)){stopCamera();notify('Camera stopped because this tab was hidden. Restart it when ready.');}});window.addEventListener('pagehide',stopCamera);
 makeClasses();draw();render();

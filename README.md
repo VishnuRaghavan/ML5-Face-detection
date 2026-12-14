@@ -111,3 +111,11 @@ Every push to `master` runs the application checks, deployment security tests, a
 The existing DigitalOcean portfolio server serves a separate static release directory. No model runs on the server, and the demo does not upload camera frames. The app downloads model weights from external hosts when camera mode starts. A dedicated restricted SSH key can only activate validated face-lab artifacts; it cannot run shell commands. GitHub secrets are `FACE_SIGNAL_SSH_KEY` and `FACE_SIGNAL_KNOWN_HOSTS`; variable `DEPLOY_HOST` identifies the Droplet. Never commit private keys.
 
 Releases switch atomically at `/home/portfolio-deploy/face-signal/current`; `previous` retains the last release for manual rollback by the server administrator. If the public verification fails, the workflow fails visibly; inspect Actions before retrying. Deploying a face-lab change does not rebuild or restart the portfolio. Build locally with `npm run build`; only `web/`, the ml5 browser bundle, and the commit revision enter `dist/`. Historical datasets are excluded.
+
+### Collect → Train → Try live
+
+Select Neutral, Smile, or Mouth open and choose **Collect examples** twice for each expression. Choose **Train model**; automatic predictions start when training finishes. The result and class confidence scores update beside the camera, with a label over the preview on smaller screens. **Pause live** / **Try live** pauses or resumes classification. Adding training examples clears the old model so it must be retrained. Invalid or stale frames never enter a collection.
+
+**Advanced evaluation** is optional and collapsed by default. Record separate test takes there to measure held-out performance; these never train the model. Confidence displayed during live use is not measured accuracy. Synthetic sample mode exercises the flow without a camera and is not real-face validation.
+
+The live preview displays only a mirrored facial landmark mesh and its outline. Camera pixels are never drawn to the preview canvas; the hidden video element is used only as detector input.
