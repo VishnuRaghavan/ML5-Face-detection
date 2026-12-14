@@ -106,7 +106,7 @@ Canonical geometry/connectivity data is adapted from Google MediaPipe/FaceMesh u
 
 Try it at https://vishnuraghavan.com/labs/face-signal/ . Camera use requires your permission; sample mode works without a camera. Real-camera evaluation on a Mac is still pending.
 
-Every push to `master` runs the 13 application checks, deployment security tests, and static build. Only successful master builds deploy to the production environment. Pull requests test without deployment access. The GitHub Actions run verifies the public `revision.json` matches its commit.
+Every push to `master` runs the application checks, deployment security tests, and static build. Only successful master builds deploy to the production environment. Pull requests test without deployment access. The GitHub Actions run verifies the public `revision.json` matches its commit.
 
 The existing DigitalOcean portfolio server serves a separate static release directory. No model runs on the server, and the demo does not upload camera frames. The app downloads model weights from external hosts when camera mode starts. A dedicated restricted SSH key can only activate validated face-lab artifacts; it cannot run shell commands. GitHub secrets are `FACE_SIGNAL_SSH_KEY` and `FACE_SIGNAL_KNOWN_HOSTS`; variable `DEPLOY_HOST` identifies the Droplet. Never commit private keys.
 
