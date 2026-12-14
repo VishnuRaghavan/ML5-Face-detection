@@ -2,7 +2,7 @@
 """Forced SSH command: accepts a commit SHA and a bounded static tar on stdin."""
 import os,sys,re,tarfile,json,tempfile,pathlib,shutil,fcntl
 ROOT=pathlib.Path.home()/'face-signal'
-ALLOWED={'index.html','style.css','app.mjs','core.mjs','model.mjs','mesh.mjs','topology.mjs','canonical-face.mjs','THIRD-PARTY-LICENSES.txt','vendor/ml5.min.js','revision.json'}
+ALLOWED={'index.html','style.css','app.mjs','core.mjs','capture.mjs','model.mjs','mesh.mjs','topology.mjs','canonical-face.mjs','THIRD-PARTY-LICENSES.txt','vendor/ml5.min.js','revision.json'}
 def deploy(stream,revision,root):
     if not re.fullmatch('[a-f0-9]{40}',revision): raise ValueError('Invalid revision')
     root.mkdir(parents=True,exist_ok=True)

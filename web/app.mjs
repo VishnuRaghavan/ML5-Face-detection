@@ -1,3 +1,4 @@
+import {canStartCapture,captureReadiness} from './capture.mjs';
 import {EDGES} from './topology.mjs';
 import {FACE_LOOPS} from './mesh.mjs';
 import {FIXTURE_VERSION} from './core.mjs';
@@ -23,7 +24,9 @@ function render(){
   $('mode-description').textContent=state.mode==='synthetic'?'Generated landmarks—not a real-face benchmark. Select an expression to try it.':state.mode==='camera'?'Recording starts only when you choose a take. Switching sources clears the experiment.':'Start with a camera, or explore a labeled sample experiment.';
   $('sample-mode').disabled=locked;$('camera-mode').disabled=locked||!!state.stream;$('stop-camera').disabled=!state.stream&&!state.cameraStarting;
   const fresh=state.mode==='camera'&&isFresh(state.frame,performance.now());
-  $('record-train').disabled=locked||!fresh;$('record-test').disabled=locked||!fresh;$('cancel-recording').disabled=!state.recording;
+  $('record-train').disabled=!canStartCapture(state);$('record-test').disabled=!canStartCapture(state);
+  const readiness=captureReadiness(state,fresh);if($('capture-readiness').textContent!==readiness)$('capture-readiness').textContent=readiness;
+  $('selected-expression').textContent=CLASS_NAMES[state.selected];$('cancel-recording').disabled=!state.recording;
   $('train').disabled=locked||!canTrain();$('evaluate').disabled=locked||!state.model||!canTrain(true);$('predict').disabled=locked||!state.model||(state.mode!=='synthetic'&&!isFresh(state.frame,performance.now()));$('export').disabled=locked||!state.report;$('reset').disabled=locked;
   for(let i=0;i<3;i++){const card=$(`class-${i}`);card.setAttribute('aria-pressed',String(state.selected===i));card.disabled=locked;card.querySelector('.class-count').textContent=`${train.filter(t=>t.label===i).length} training takes · ${test.filter(t=>t.label===i).length} test takes`;}
   if(!state.busy&&!state.model)$('training-status').textContent=state.trainingError|| (canTrain()?'Training set ready. Test takes stay separate.':'Collect two training takes for each expression to begin.');
@@ -126,7 +129,7 @@ async function startCamera(){
     if(detector.ready)await withTimeout(detector.ready,45000,'Face model loading timed out. Retry when the model hosts are reachable.');
     if(token!==state.token){detector.model?.dispose?.();return;}
     if(state.mode!=='camera'){state.takes=[];clearModel();}state.mode='camera';state.detector=detector;state.cameraStarting=false;
-    canvas.width=video.videoWidth||640;canvas.height=video.videoHeight||480;document.querySelector('.canvas-shell').style.aspectRatio=`${canvas.width}/${canvas.height}`;
+    video.width=video.videoWidth||640;video.height=video.videoHeight||480;canvas.width=video.width;canvas.height=video.height;document.querySelector('.canvas-shell').style.aspectRatio=`${canvas.width}/${canvas.height}`;
     $('input-note').textContent='Live camera. Only derived coordinates are collected when recording a take. No images are uploaded or saved.';$('preview-label').textContent='LIVE / LOCAL PROCESSING';
     notify('Camera ready. Show exactly one face, choose an expression, and record separate takes.');render();lastDetect=0;
     for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(state.stream===stream){stopCamera();notify('Camera disconnected. Reconnect it and retry.',true);}});
@@ -142,7 +145,7 @@ async function detectLoop(token){
   try{
     const now=performance.now();
     if(now-lastDetect>=120){
-      lastDetect=now;const faces=await state.detector.detect(video);if(token!==state.token)return;
+      lastDetect=now;const faces=await withTimeout(state.detector.detect(video),10000,'Face detection timed out');if(token!==state.token)return;
       const points=faces.length===1?faces[0].keypoints:null,features=points?featuresFromLandmarks(points):null;
       state.frame=features?{features,at:performance.now()}:null;draw(features?points:null);
       $('signal-status').textContent=features?`${points.length} face points · ready`:faces.length>1?'Multiple faces · collection paused':'No usable face · collection paused';
@@ -152,7 +155,7 @@ async function detectLoop(token){
   }catch(error){if(token===state.token){stopCamera();notify('Face detection stopped after an error. Restart the camera to retry.',true);}}
 }
 function recordTake(role){
-  if(state.busy||state.recording||state.mode!=='camera'||!isFresh(state.frame,performance.now())){notify('A fresh, single face is required before recording.',true);return;}
+  if(!canStartCapture(state)){notify('Start the camera and wait for the face model to finish loading before recording.',true);return;}
   const label=state.selected,record={label,role,samples:[],started:performance.now(),lastFrameAt:-1};state.recording=record;render();
   recordTimer=setInterval(()=>{
     if(state.recording!==record)return;
