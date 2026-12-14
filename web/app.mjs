@@ -100,7 +100,7 @@ function loadML5(){
   if(window.ml5)return initializeBackend(window.ml5);
   if(ml5Promise)return ml5Promise;
   ml5Promise=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/vendor/ml5.min.js';script.async=true;
+    const script=document.createElement('script');script.src=new URL('./vendor/ml5.min.js', import.meta.url).href;script.async=true;
     const timer=setTimeout(()=>{script.remove();reject(new Error('The local ML library took too long to load. Retry after checking npm ci completed.'));},60000);
     script.onload=()=>{clearTimeout(timer);window.ml5?resolve(window.ml5):reject(new Error('The ML library did not initialize.'));};script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('The ML library could not load. Run npm ci, restart the server, and retry.'));};document.head.append(script);
   }).then(initializeBackend).catch(error=>{ml5Promise=null;throw error;});return ml5Promise;

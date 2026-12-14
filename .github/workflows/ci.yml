@@ -1,7 +1,13 @@
-name: Face Signal Lab checks
-on: [push, pull_request]
+name: Face Signal Lab CI/CD
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: face-signal-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,3 +20,52 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - run: python3 scripts/test-deploy.py
+      - run: npm run build
+      - run: tar -czf face-signal.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: face-signal-${{ github.sha }}
+          path: face-signal.tar.gz
+          retention-days: 7
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: face-signal-${{ github.sha }}
+      - name: Deploy static release with restricted SSH key
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.FACE_SIGNAL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.FACE_SIGNAL_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/face-signal-key"
+          hosts="$RUNNER_TEMP/face-signal-hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$hosts"
+          ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" -o ConnectTimeout=15 "portfolio-deploy@$DEPLOY_HOST" "$GITHUB_SHA" < face-signal.tar.gz
+      - name: Verify public release
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json,os,time,urllib.request
+          url='https://vishnuraghavan.com/labs/face-signal/revision.json'
+          for attempt in range(12):
+              try:
+                  with urllib.request.urlopen(url+'?verify='+os.environ['EXPECTED_REVISION'],timeout=15) as response: data=json.load(response)
+                  if data.get('revision')==os.environ['EXPECTED_REVISION']: break
+              except Exception: pass
+              time.sleep(5)
+          else: raise SystemExit('Public revision did not match deployed commit')
+          print('Verified public Face Signal Lab release')
+          PY

@@ -1,0 +1,12 @@
+import { mkdir, copyFile, cp, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+const root = new URL('../', import.meta.url);
+const dist = new URL('dist/', root);
+const revision = process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
+if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Invalid revision');
+await rm(dist, {recursive:true, force:true});
+await cp(new URL('web/',root),dist,{recursive:true});
+await mkdir(new URL('vendor/',dist));
+await copyFile(new URL('node_modules/ml5/dist/ml5.min.js',root),new URL('vendor/ml5.min.js',dist));
+await writeFile(new URL('revision.json',dist),JSON.stringify({app:'face-signal-lab',revision})+'\n');
+console.log('Built Face Signal Lab '+revision);

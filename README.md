@@ -101,3 +101,13 @@ Camera mode draws actual detector coordinates. The classifier still uses 24 sele
 Visual geometry checks cover symmetry, facial proportions, eye/nose/mouth ordering, distinct landmarks, visible mouth opening, and plot bounds for every expression. Browser inspection compares all three expressions on desktop and phone layouts. These checks do not verify real-camera inference.
 
 Canonical geometry/connectivity data is adapted from Google MediaPipe/FaceMesh under Apache-2.0. Attribution and the full license are in `web/THIRD-PARTY-LICENSES.txt`.
+
+## Live demo and continuous deployment
+
+Try it at https://vishnuraghavan.com/labs/face-signal/ . Camera use requires your permission; sample mode works without a camera. Real-camera evaluation on a Mac is still pending.
+
+Every push to `master` runs the 13 application checks, deployment security tests, and static build. Only successful master builds deploy to the production environment. Pull requests test without deployment access. The GitHub Actions run verifies the public `revision.json` matches its commit.
+
+The existing DigitalOcean portfolio server serves a separate static release directory. No model runs on the server, and the demo does not upload camera frames. The app downloads model weights from external hosts when camera mode starts. A dedicated restricted SSH key can only activate validated face-lab artifacts; it cannot run shell commands. GitHub secrets are `FACE_SIGNAL_SSH_KEY` and `FACE_SIGNAL_KNOWN_HOSTS`; variable `DEPLOY_HOST` identifies the Droplet. Never commit private keys.
+
+Releases switch atomically at `/home/portfolio-deploy/face-signal/current`; `previous` retains the last release for manual rollback by the server administrator. If the public verification fails, the workflow fails visibly; inspect Actions before retrying. Deploying a face-lab change does not rebuild or restart the portfolio. Build locally with `npm run build`; only `web/`, the ml5 browser bundle, and the commit revision enter `dist/`. Historical datasets are excluded.
